@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mutex 鎖編號組裝練習</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100">
+    <div class="mx-auto max-w-7xl p-6">
+        <header class="mb-8 rounded-3xl border border-slate-800 bg-slate-900/80 p-8 shadow-xl shadow-slate-900/40">
+            <h1 class="text-4xl font-semibold text-cyan-300">Mutex 鎖編號組裝練習</h1>
+            <p class="mt-3 max-w-3xl text-slate-300 leading-7">為每個程式碼區段編號，建立正確的鎖定流程，理解臨界區保護與死結風險。</p>
+        </header>
+
+        <div class="grid gap-6 lg:grid-cols-[1.1fr_1.4fr]">
+            <section class="rounded-3xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl shadow-slate-900/30">
+                <h2 class="mb-4 text-2xl font-semibold text-slate-100">程式碼積木庫</h2>
+                <p class="mb-6 text-slate-400">請為每個程式碼區段安排 1 到 4 的執行順序，然後按下「檢查答案」。</p>
+                <div id="code-blocks" class="space-y-4">
+                    <div class="rounded-2xl border border-slate-700 bg-slate-800 p-4 text-slate-100 shadow-sm grid gap-4 sm:grid-cols-[1fr_auto] sm:items-center" data-id="A">
+                        <div>
+                            <div class="font-medium text-cyan-300">[A] wait(mutex); // 取得鎖</div>
+                            <div class="mt-2 text-slate-300 text-sm">上鎖前才能進入臨界區。</div>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <label class="text-sm text-slate-400">執行順序</label>
+                            <select data-id="A" data-label="A" class="order-select rounded-2xl bg-slate-950 border border-slate-700 px-3 py-2 text-slate-100">
+                                <option value="">選擇</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="rounded-2xl border border-slate-700 bg-slate-800 p-4 text-slate-100 shadow-sm grid gap-4 sm:grid-cols-[1fr_auto] sm:items-center" data-id="B">
+                        <div>
+                            <div class="font-medium text-amber-300">[B] critical_section(); // 修改共享餘額</div>
+                            <div class="mt-2 text-slate-300 text-sm">真正會存取共享資源的程式碼。</div>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <label class="text-sm text-slate-400">執行順序</label>
+                            <select data-id="B" data-label="B" class="order-select rounded-2xl bg-slate-950 border border-slate-700 px-3 py-2 text-slate-100">
+                                <option value="">選擇</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="rounded-2xl border border-slate-700 bg-slate-800 p-4 text-slate-100 shadow-sm grid gap-4 sm:grid-cols-[1fr_auto] sm:items-center" data-id="C">
+                        <div>
+                            <div class="font-medium text-lime-300">[C] signal(mutex); // 釋放鎖</div>
+                            <div class="mt-2 text-slate-300 text-sm">修改後務必立刻解鎖。</div>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <label class="text-sm text-slate-400">執行順序</label>
+                            <select data-id="C" data-label="C" class="order-select rounded-2xl bg-slate-950 border border-slate-700 px-3 py-2 text-slate-100">
+                                <option value="">選擇</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="rounded-2xl border border-slate-700 bg-slate-800 p-4 text-slate-100 shadow-sm grid gap-4 sm:grid-cols-[1fr_auto] sm:items-center" data-id="D">
+                        <div>
+                            <div class="font-medium text-violet-300">[D] remainder_section(); // 其他工作</div>
+                            <div class="mt-2 text-slate-300 text-sm">離開臨界區之後的非關鍵工作。</div>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <label class="text-sm text-slate-400">執行順序</label>
+                            <select data-id="D" data-label="D" class="order-select rounded-2xl bg-slate-950 border border-slate-700 px-3 py-2 text-slate-100">
+                                <option value="">選擇</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="space-y-6">
+                <div class="rounded-3xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl shadow-slate-900/30">
+                    <div class="mb-4 flex items-center justify-between gap-4">
+                        <div>
+                            <h2 class="text-2xl font-semibold text-slate-100">組裝區</h2>
+                            <p class="text-slate-400">將積木拖進來，並依正確順序排列。</p>
+                        </div>
+                        <button id="hint-btn" class="rounded-2xl bg-cyan-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-cyan-400">需要提示嗎？</button>
+                    </div>
+                    <div id="assembly-zone" class="min-h-[240px] rounded-3xl border-2 border-dashed border-slate-700 bg-slate-950/90 p-6 text-slate-400">
+                        <p class="text-center text-slate-500">請為每個區段編號後，按「檢查答案」執行。</p>
+                        <div id="sequence-display" class="mt-5 space-y-2 text-slate-300"></div>
+                    </div>
+                </div>
+
+                <div class="rounded-3xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl shadow-slate-900/30">
+                    <div class="mb-5 flex flex-wrap items-center gap-3">
+                        <button id="check-btn" class="rounded-2xl bg-emerald-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-400">檢查答案</button>
+                        <button id="reset-btn" class="rounded-2xl border border-slate-600 bg-slate-800 px-5 py-3 text-sm font-semibold text-slate-200 transition hover:border-slate-400">清除組裝</button>
+                    </div>
+                    <div id="feedback-panel" class="rounded-3xl border border-slate-800 bg-slate-950/90 p-6 text-slate-300">
+                        <p class="font-semibold text-slate-100">結果回饋</p>
+                        <p id="feedback-text" class="mt-4 leading-7 text-slate-300">尚未檢查。請為每個區段指定唯一編號後按下「檢查答案」。</p>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div id="hint-tooltip" class="pointer-events-none fixed left-1/2 top-24 z-50 hidden -translate-x-1/2 rounded-3xl border border-slate-700 bg-slate-900/95 px-6 py-4 text-slate-100 shadow-2xl shadow-slate-950/40 max-w-xl text-center">
+            <p class="text-lg font-semibold text-cyan-300">提示</p>
+            <p class="mt-2 text-slate-300">請記住，在修改共享資料前必須先「上鎖」，修改完立刻「解鎖」！</p>
+        </div>
+    </div>
+
+    <script>
+        const orderSelects = document.querySelectorAll('.order-select');
+        const feedbackText = document.getElementById('feedback-text');
+        const hintBtn = document.getElementById('hint-btn');
+        const hintTooltip = document.getElementById('hint-tooltip');
+        const resetBtn = document.getElementById('reset-btn');
+        const sequenceDisplay = document.getElementById('sequence-display');
+
+        document.getElementById('check-btn').addEventListener('click', () => {
+            const selections = Array.from(orderSelects).map(select => ({
+                id: select.dataset.id,
+                label: select.dataset.label,
+                order: select.value ? Number(select.value) : null,
+            }));
+
+            const missing = selections.filter(item => item.order === null);
+            const orders = selections.map(item => item.order).filter(v => v !== null);
+            const duplicates = orders.some((value, index) => orders.indexOf(value) !== index);
+
+            if (missing.length > 0 || duplicates || orders.length !== 4) {
+                setFeedback('請為每個區段指定 1 到 4 的唯一編號。', 'text-slate-300', 'border-slate-700', 'bg-slate-950/80');
+                renderSequence(selections);
+                return;
+            }
+
+            const ordered = selections.slice().sort((a, b) => a.order - b.order).map(item => item.id);
+            renderSequence(selections);
+
+            if (ordered.join(',') === 'A,B,C,D') {
+                setFeedback('完美！你成功保護了臨界區。', 'text-emerald-100', 'border-emerald-500', 'bg-emerald-950/70');
+                return;
+            }
+
+            const hasBBeforeA = ordered.indexOf('B') !== -1 && ordered.indexOf('A') !== -1 && ordered.indexOf('B') < ordered.indexOf('A');
+            const missingC = ordered.indexOf('C') === -1;
+            const cBeforeB = ordered.indexOf('C') !== -1 && ordered.indexOf('B') !== -1 && ordered.indexOf('C') < ordered.indexOf('B');
+
+            if (hasBBeforeA) {
+                setFeedback('發生競態條件 (Race Condition)！你在取得鎖之前就修改了資料。', 'text-rose-100', 'border-rose-500', 'bg-rose-950/70');
+                return;
+            }
+
+            if (missingC || cBeforeB) {
+                setFeedback('發生死結 (Deadlock) 危機！你沒有正確釋放鎖。', 'text-orange-100', 'border-orange-500', 'bg-orange-950/70');
+                return;
+            }
+
+            setFeedback('流程尚未正確。請再次確認鎖定與釋放順序。', 'text-slate-100', 'border-slate-500', 'bg-slate-950/80');
+        });
+
+        function renderSequence(selections) {
+            const sorted = selections
+                .filter(item => item.order !== null)
+                .slice()
+                .sort((a, b) => a.order - b.order);
+            const html = sorted.map(item => `<div class="rounded-2xl border border-slate-700 bg-slate-900/80 px-4 py-3 text-slate-200">${item.order}. ${item.label}</div>`).join('');
+            sequenceDisplay.innerHTML = html;
+        }
+
+        function setFeedback(message, textClass, borderClass, bgClass = 'bg-slate-950/90') {
+            feedbackText.textContent = message;
+            const panel = feedbackText.parentElement;
+            panel.className = `rounded-3xl border ${borderClass} ${bgClass} p-6 text-slate-300`;
+            feedbackText.className = `mt-4 leading-7 ${textClass}`;
+        }
+
+        hintBtn.addEventListener('click', () => {
+            hintTooltip.classList.toggle('hidden');
+            setTimeout(() => {
+                if (!hintTooltip.classList.contains('hidden')) {
+                    hintTooltip.classList.add('hidden');
+                }
+            }, 5000);
+        });
+
+        resetBtn.addEventListener('click', () => {
+            orderSelects.forEach(select => select.value = '');
+            sequenceDisplay.innerHTML = '';
+            setFeedback('已重設編號，請重新指定每個區段的順序。', 'text-slate-300', 'border-slate-700', 'bg-slate-950/80');
+        });
+    </script>
+</body>
+</html>

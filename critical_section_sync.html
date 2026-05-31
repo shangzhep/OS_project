@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>進程同步</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <style>
+        body {
+            background: #0f172a;
+        }
+        .glow-heading {
+            text-shadow: 0 0 20px rgba(59, 130, 246, 0.35);
+        }
+        .accent-code {
+            color: #38bdf8;
+        }
+        .accent-keyword {
+            color: #22c55e;
+        }
+        .card-border {
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            backdrop-filter: blur(18px);
+            background: rgba(15, 23, 42, 0.8);
+        }
+        .section-bg {
+            background: radial-gradient(circle at top, rgba(59, 130, 246, 0.12), transparent 35%);
+        }
+        .table-header {
+            background: rgba(30, 41, 59, 0.9);
+        }
+        .step-box {
+            background: rgba(15, 23, 42, 0.82);
+            border: 1px solid rgba(148, 163, 184, 0.15);
+        }
+    </style>
+</head>
+<body class="text-slate-200 antialiased">
+    <div class="min-h-screen py-12 px-4 sm:px-6 lg:px-8">
+        <div class="mx-auto max-w-4xl">
+            <header class="mb-12 border border-slate-800 rounded-3xl p-10 section-bg card-border">
+                <p class="text-sm uppercase tracking-[0.3em] text-slate-400 mb-4">作業系統 • 併發</p>
+                <h1 class="text-5xl md:text-6xl font-semibold leading-tight text-slate-100 glow-heading">進程同步</h1>
+                <p class="mt-6 text-lg leading-8 text-slate-300 max-w-3xl">說明為什麼關鍵區段是併發程式的核心衝突，以及同步原語如何確保共享資源的安全訪問。</p>
+            </header>
+
+            <section class="mb-12">
+                <div class="mb-6 flex items-center gap-3 text-slate-300">
+                    <span class="inline-flex items-center justify-center h-11 w-11 rounded-2xl bg-slate-800 text-blue-300 shadow-lg shadow-slate-900/20"><i class="fas fa-bolt"></i></span>
+                    <div>
+                        <p class="text-sm uppercase tracking-[0.3em] text-slate-400">什麼是關鍵區段問題？</p>
+                        <h2 class="text-3xl font-semibold text-slate-100">併發執行下的安全存取</h2>
+                    </div>
+                </div>
+                <div class="space-y-6 text-slate-300 leading-8">
+                        <p>當多個進程或執行緒共用相同資料時，<span class="text-blue-300 font-semibold">關鍵區段</span>即是存取該共享資源的程式區域。若沒有協調，這些區段可能重疊，導致資料損壞、更新遺失或狀態不一致。</p>
+                    <p>關鍵區段問題的核心是：如何讓每次只有一個進程執行共享程式碼，同時讓其他進程仍能持續前進？</p>
+                </div>
+                <div class="mt-10 rounded-3xl p-8 step-box shadow-xl shadow-slate-900/20">
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 text-center">
+                        <div class="rounded-3xl border border-slate-700 p-5">
+                            <span class="text-sm uppercase tracking-[0.3em] text-slate-400">Entry</span>
+                            <p class="mt-4 text-xl font-semibold text-slate-100">Request access</p>
+                        </div>
+                        <div class="rounded-3xl border border-slate-700 p-5">
+                            <span class="text-sm uppercase tracking-[0.3em] text-slate-400">Critical</span>
+                            <p class="mt-4 text-xl font-semibold text-slate-100">Execute shared code</p>
+                        </div>
+                        <div class="rounded-3xl border border-slate-700 p-5">
+                            <span class="text-sm uppercase tracking-[0.3em] text-slate-400">Exit</span>
+                            <p class="mt-4 text-xl font-semibold text-slate-100">Release control</p>
+                        </div>
+                        <div class="rounded-3xl border border-slate-700 p-5">
+                            <span class="text-sm uppercase tracking-[0.3em] text-slate-400">Remainder</span>
+                            <p class="mt-4 text-xl font-semibold text-slate-100">Non-critical work</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="mb-12">
+                <div class="mb-6 flex items-center gap-3 text-slate-300">
+                    <span class="inline-flex items-center justify-center h-11 w-11 rounded-2xl bg-slate-800 text-emerald-300 shadow-lg shadow-slate-900/20"><i class="fas fa-shield-alt"></i></span>
+                    <div>
+                        <span class="text-sm uppercase tracking-[0.3em] text-slate-400">三大要求</span>
+                        <h2 class="text-3xl font-semibold text-slate-100">每個同步機制必須滿足的條件</h2>
+                    </div>
+                </div>
+                <div class="grid gap-6 md:grid-cols-3">
+                    <article class="card-border rounded-3xl p-7 bg-slate-950/70 shadow-xl shadow-slate-900/20">
+                        <div class="inline-flex h-14 w-14 items-center justify-center rounded-3xl bg-slate-900 text-blue-300 mb-5"><i class="fas fa-lock text-xl"></i></div>
+                        <h3 class="text-xl font-semibold text-slate-100 mb-3">互斥</h3>
+                        <p class="text-slate-400 leading-7">任一時間只能有一個進程進入關鍵區段。這能防止同時寫入並維持共享狀態的一致性。</p>
+                    </article>
+                    <article class="card-border rounded-3xl p-7 bg-slate-950/70 shadow-xl shadow-slate-900/20">
+                        <div class="inline-flex h-14 w-14 items-center justify-center rounded-3xl bg-slate-900 text-emerald-300 mb-5"><i class="fas fa-forward text-xl"></i></div>
+                        <h3 class="text-xl font-semibold text-slate-100 mb-3">進展</h3>
+                        <p class="text-slate-400 leading-7">如果沒有進程在關鍵區段，某一個正在等待的進程應該能在有限時間內進入，而不會被無限延遲。</p>
+                    </article>
+                    <article class="card-border rounded-3xl p-7 bg-slate-950/70 shadow-xl shadow-slate-900/20">
+                        <div class="inline-flex h-14 w-14 items-center justify-center rounded-3xl bg-slate-900 text-emerald-300 mb-5"><i class="fas fa-hourglass-half text-xl"></i></div>
+                        <h3 class="text-xl font-semibold text-slate-100 mb-3">有界等待</h3>
+                        <p class="text-slate-400 leading-7">每個等待的進程都應該在有限次數的其他進程進入後，最終獲得進入關鍵區段的機會。</p>
+                    </article>
+                </div>
+            </section>
+
+            <section class="mb-12">
+                <div class="mb-6 flex items-center gap-3 text-slate-300">
+                    <span class="inline-flex items-center justify-center h-11 w-11 rounded-2xl bg-slate-800 text-sky-300 shadow-lg shadow-slate-900/20"><i class="fas fa-table"></i></span>
+                    <div>
+                        <p class="text-sm uppercase tracking-[0.3em] text-slate-400">常見解法</p>
+                        <h2 class="text-3xl font-semibold text-slate-100">軟體、硬體與作業系統原語</h2>
+                    </div>
+                </div>
+                <div class="overflow-hidden rounded-3xl border border-slate-800 bg-slate-950/80 shadow-xl shadow-slate-900/20">
+                    <table class="min-w-full text-left text-sm text-slate-300">
+                        <thead class="table-header text-slate-400">
+                            <tr>
+                                <th class="px-6 py-4">Approach</th>
+                                <th class="px-6 py-4">Description</th>
+                                <th class="px-6 py-4">Strength</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="border-t border-slate-800 hover:bg-slate-900/50">
+                                <td class="px-6 py-5 font-semibold text-slate-100">軟體解法</td>
+                                <td class="px-6 py-5">像 Peterson 或 Dekker 這類演算法，透過共享旗標與輪轉機制協調執行緒。</td>
+                                <td class="px-6 py-5 text-emerald-300">可攜性高，不需特殊硬體</td>
+                            </tr>
+                            <tr class="border-t border-slate-800 bg-slate-950/60 hover:bg-slate-900/50">
+                                <td class="px-6 py-5 font-semibold text-slate-100">硬體解法</td>
+                                <td class="px-6 py-5">像 <span class="accent-code">test-and-set</span> 或 <span class="accent-code">compare-and-swap</span> 的原子指令強制不可分割的更新。</td>
+                                <td class="px-6 py-5 text-sky-300">快速且低階</td>
+                            </tr>
+                            <tr class="border-t border-slate-800 hover:bg-slate-900/50">
+                                <td class="px-6 py-5 font-semibold text-slate-100">作業系統原語</td>
+                                <td class="px-6 py-5">互斥鎖與信號量是由核心提供的同步工具，可安全管理存取和阻塞。</td>
+                                <td class="px-6 py-5 text-blue-300">強健且可擴展</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <footer class="rounded-3xl border border-slate-800 p-8 card-border bg-slate-950/80 text-slate-400">
+                <p class="text-sm leading-7">在併發系統中，關鍵區段問題是安全共享資源的入口。良好的同步不只關乎正確性，更在於確保每個進程都能前進，避免飢餓與資料破壞。</p>
+            </footer>
+        </div>
+    </div>
+</body>
+</html>

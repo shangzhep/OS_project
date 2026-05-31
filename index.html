@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>作業系統：行程同步互動學習網</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://kit.fontawesome.com/a076d05399.js" crossorigin="anonymous"></script>
+    <style>
+        html, body {
+            height: 100%;
+            width: 100%;
+        }
+        body {
+            margin: 0;
+            background: #0f172a;
+            color: #e2e8f0;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.88);
+            backdrop-filter: blur(18px);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+        }
+        select {
+            appearance: none;
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            background-image: linear-gradient(45deg, transparent 50%, #0f172a 50%), linear-gradient(135deg, #0f172a 50%, transparent 50%), linear-gradient(to right, #94a3b8, #94a3b8);
+            background-position: calc(100% - 1.2rem) calc(1em + 2px), calc(100% - 0.8rem) calc(1em + 2px), 100% 0;
+            background-size: 0.45em 0.45em, 0.45em 0.45em, 1px 1.5em;
+            background-repeat: no-repeat;
+        }
+        iframe::-webkit-scrollbar {
+            display: none;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen overflow-hidden bg-slate-900 text-slate-200">
+    <div class="flex h-full w-full">
+        <aside class="w-80 min-w-[320px] border-r border-slate-800 p-6 glass-panel flex flex-col gap-8">
+            <div>
+                <div class="flex items-center gap-3 text-cyan-300">
+                    <i class="fas fa-microchip text-2xl"></i>
+                    <h1 class="text-2xl font-semibold">作業系統：行程同步互動學習網</h1>
+                </div>
+                <p class="mt-3 text-slate-400 leading-6">統整 5 個主要作業系統同步機制教學與互動模組。</p>
+            </div>
+
+            <div class="space-y-3">
+                <label class="block text-sm font-semibold text-slate-300">切換學習模組：</label>
+                <div class="relative">
+                    <select id="module-selector" class="w-full rounded-3xl border border-slate-700 bg-slate-950/90 px-4 py-3 pr-12 text-slate-100 shadow-sm outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/20">
+                        <option value="critical_section_sync.html" selected>1. 理論基礎：臨界區問題</option>
+                        <option value="mutex_drag_assembly.html">2. 基礎練習：Mutex 組裝</option>
+                        <option value="one_lane_bridge.html">3. 撞車危機：獨木橋問題</option>
+                        <option value="sleeping_barber.html">4. 喚醒機制：理髮師問題</option>
+                        <option value="dining_philosophers.html">5. 死結模擬：哲學家就餐</option>
+                    </select>
+                    <div class="pointer-events-none absolute inset-y-0 right-4 flex items-center text-slate-400">
+                        <i class="fas fa-chevron-down"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="rounded-3xl border border-slate-700 bg-slate-950/80 p-5 text-slate-300 shadow-inner">
+                <p class="text-sm leading-6">💡 提示：請先閱讀右側的理論基礎，再透過下拉選單切換至各個互動小遊戲進行實作驗證。</p>
+            </div>
+
+            <div class="mt-auto text-xs text-slate-500">
+                <p>SPA 主控台已啟用無縫內容切換。</p>
+            </div>
+        </aside>
+
+        <main class="flex-1 bg-slate-950/90">
+            <iframe id="content-frame" src="critical_section_sync.html" class="h-full w-full border-0 bg-slate-950"></iframe>
+        </main>
+    </div>
+
+    <script>
+        const selector = document.getElementById('module-selector');
+        const iframe = document.getElementById('content-frame');
+
+        selector.addEventListener('change', () => {
+            const selectedFile = selector.value;
+            iframe.src = selectedFile;
+        });
+    </script>
+</body>
+</html>

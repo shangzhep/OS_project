@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>獨木橋問題互動視覺化</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+    <style>
+        :root { color-scheme: dark; }
+        body { margin: 0; min-height: 100vh; background: radial-gradient(circle at top, rgba(56,189,248,0.14), transparent 32%), linear-gradient(180deg, #020617 0%, #071120 100%); font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #e2e8f0; }
+        .page-shell { max-width: 1200px; margin: 0 auto; padding: 24px; }
+        .scene-shell { position: relative; overflow: hidden; border-radius: 28px; background: radial-gradient(circle at 50% 10%, rgba(96,165,250,0.18), transparent 24%), linear-gradient(180deg, #0f172a 0%, #020617 100%); border: 1px solid rgba(148,163,184,0.18); box-shadow: 0 28px 80px rgba(0,0,0,0.45); }
+        .sidebar, .main-panel { background: rgba(15,23,42,0.88); border: 1px solid rgba(148,163,184,0.16); border-radius: 28px; }
+        .panel-inner { padding: 28px; }
+        h1, h2, h3 { letter-spacing: 0.02em; }
+        .code-card { border: 1px solid rgba(148,163,184,0.18); background: rgba(15,23,42,0.92); border-radius: 24px; }
+        .action-block { border: 1px solid rgba(148,163,184,0.18); border-radius: 24px; background: rgba(15,23,42,0.9); }
+        .block-handle { cursor: grab; }
+        .assembly-zone { min-height: 180px; border: 2px dashed rgba(148,163,184,0.35); border-radius: 24px; background: rgba(15,23,42,0.7); }
+        .assembly-empty { color: #94a3b8; }
+        .bridge-stage { position: relative; width: 100%; min-height: 520px; overflow: hidden; }
+        .canyon-sky { position: absolute; inset: 0; background: radial-gradient(circle at 50% -20%, rgba(188,250,255,0.14), transparent 28%); pointer-events: none; }
+        .cliff-left, .cliff-right { position: absolute; top: 0; bottom: 0; width: 28%; background: linear-gradient(180deg, #1f2937 0%, #0b1120 100%); clip-path: polygon(0 0, 100% 0, 90% 14%, 82% 32%, 88% 58%, 66% 82%, 100% 100%, 0% 100%); }
+        .cliff-left { left: 0; }
+        .cliff-right { right: 0; transform: scaleX(-1); }
+        .river-bed { position: absolute; left: 0; right: 0; bottom: 0; height: 20%; background: linear-gradient(180deg, rgba(56,189,248,0.14), rgba(15,23,42,0.9)); }
+        .river-surface { position: absolute; left: 0; right: 0; bottom: 0; height: 18%; background: radial-gradient(circle at 30% 20%, rgba(56,189,248,0.35), transparent 18%), radial-gradient(circle at 70% 40%, rgba(96,165,250,0.28), transparent 16%), linear-gradient(180deg, rgba(56,189,248,0.22), rgba(15,23,42,0.92)); filter: blur(0.5px); }
+        .bridge { position: absolute; left: 15%; right: 15%; top: 42%; height: 24px; border-radius: 999px; background: repeating-linear-gradient(90deg, #7c5a3c, #7c5a3c 12px, #a77b4a 12px, #a77b4a 24px); box-shadow: inset 0 0 0 2px rgba(255,255,255,0.06); }
+        .bridge::before { content: ''; position: absolute; left: 0; right: 0; top: -2px; height: 8px; background: linear-gradient(90deg, rgba(255,255,255,0.12), transparent 90%); border-radius: 999px; }
+        .rope-left, .rope-right { position: absolute; top: 34%; width: 12px; height: 180px; border-radius: 999px; background: linear-gradient(180deg, rgba(120,85,60,0.95), rgba(82,53,40,0.95)); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08); }
+        .rope-left { left: 13%; }
+        .rope-right { right: 13%; }
+        .rope-left::before, .rope-right::before { content: ''; position: absolute; left: 50%; top: 90%; width: 100px; height: 8px; background: rgba(120,85,60,0.8); border-radius: 6px; transform: translateX(-50%) rotate(10deg); }
+        .rope-right::before { transform: translateX(-50%) rotate(-10deg); }
+        .bridge-shadow { position: absolute; left: 15%; right: 15%; top: 46%; height: 22px; background: rgba(0,0,0,0.22); filter: blur(10px); }
+        .bank-label { position: absolute; top: 12%; font-size: 0.92rem; letter-spacing: 0.04em; text-transform: uppercase; color: #94a3b8; }
+        .bank-label.left { left: 8%; }
+        .bank-label.right { right: 8%; }
+        .monkey { position: absolute; width: 68px; height: 68px; border-radius: 999px; display: grid; place-items: center; font-size: 32px; box-shadow: 0 24px 48px rgba(0,0,0,0.36); transition: transform 1s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.7s ease; }
+        .monkey span { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); font-size: 0.72rem; color: #f8fafc; }
+        .monkey.blue { background: radial-gradient(circle at top left, #60a5fa, #0b63c7); color: #f8fafc; }
+        .monkey.red { background: radial-gradient(circle at top left, #fb7185, #be123c); color: #fff; }
+        .monkey-left { left: 8%; top: 64%; }
+        .monkey-right { right: 8%; top: 64%; }
+        .shadow-overlay { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.3s ease; }
+        .overlay-race { background: radial-gradient(circle at center, rgba(248,113,113,0.4), transparent 35%); }
+        .overlay-deadlock { background: radial-gradient(circle at center, rgba(251,191,36,0.3), transparent 40%); }
+        .shake { animation: screenShake 0.35s ease-in-out; }
+        @keyframes screenShake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-12px); } 40% { transform: translateX(10px); } 60% { transform: translateX(-8px); } 80% { transform: translateX(6px); } }
+        .bounce { animation: bounceEdge 0.8s ease-in-out infinite alternate; }
+        @keyframes bounceEdge { from { transform: translateY(0); } to { transform: translateY(-12px); } }
+        .message-box { border: 1px solid rgba(148,163,184,0.18); background: rgba(15,23,42,0.92); border-radius: 24px; }
+        .message-text { min-height: 84px; }
+    </style>
+</head>
+<body>
+    <div class="page-shell">
+        <header class="mb-10 rounded-[2rem] border border-slate-800 bg-slate-900/90 p-8 shadow-2xl shadow-slate-950/30">
+            <h1 class="text-4xl font-semibold text-cyan-300">獨木橋問題互動視覺化</h1>
+            <p class="mt-4 max-w-3xl text-slate-300 leading-7">探索單向橋上的互斥鎖、競態條件與死結，使用繁體中文操作介面與生動的碰撞動畫。</p>
+        </header>
+
+        <div class="grid gap-6 lg:grid-cols-[1fr_1.5fr]">
+            <section class="sidebar panel-inner">
+                <div class="mb-6">
+                    <h2 class="text-2xl font-semibold text-slate-100">流程積木</h2>
+                    <p class="mt-3 text-slate-400">依序選擇「wait」「cross」「signal」，模擬獨木橋的同步邏輯。</p>
+                </div>
+                <div id="block-pool" class="space-y-4">
+                    <div class="action-block p-5">
+                        <div class="text-xl font-semibold text-sky-300">wait(bridge_mutex)</div>
+                        <div class="mt-2 text-slate-400 text-sm">猴子上橋前，先取得互斥鎖。</div>
+                        <button data-id="wait" class="mt-4 w-full rounded-2xl bg-sky-500 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-sky-400">加入組裝區</button>
+                    </div>
+                    <div class="action-block p-5">
+                        <div class="text-xl font-semibold text-amber-300">cross_bridge()</div>
+                        <div class="mt-2 text-slate-400 text-sm">穿過窄橋時，橋上只允許單向通行。</div>
+                        <button data-id="cross" class="mt-4 w-full rounded-2xl bg-amber-500 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-amber-400">加入組裝區</button>
+                    </div>
+                    <div class="action-block p-5">
+                        <div class="text-xl font-semibold text-lime-300">signal(bridge_mutex)</div>
+                        <div class="mt-2 text-slate-400 text-sm">猴子離開橋後，釋放鎖讓下一位通行。</div>
+                        <button data-id="signal" class="mt-4 w-full rounded-2xl bg-emerald-500 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400">加入組裝區</button>
+                    </div>
+                </div>
+                <div class="mt-8 code-card p-6">
+                    <h3 class="text-xl font-semibold text-slate-100">組裝流程</h3>
+                    <div id="assembly-zone" class="assembly-zone mt-4 p-4 min-h-[160px] flex flex-col gap-4">
+                        <p class="assembly-empty text-center">請按左側按鈕加入流程積木，然後拖曳調整順序。</p>
+                    </div>
+                </div>
+                <div class="mt-8 message-box p-6">
+                    <h3 class="text-xl font-semibold text-slate-100">結果回饋</h3>
+                    <p id="message-text" class="message-text mt-4 text-slate-300">按下「執行模擬」，觀察橋上的猴子行為。</p>
+                </div>
+            </section>
+
+            <section class="main-panel panel-inner">
+                <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <h2 class="text-2xl font-semibold text-slate-100">橋上動畫場景</h2>
+                        <p class="mt-2 text-slate-400">左岸藍色猴子，右岸紅色猴子。單一橋面明確呈現只有單向通過。</p>
+                    </div>
+                    <button id="run-btn" class="rounded-2xl bg-cyan-500 px-6 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-400">執行模擬</button>
+                </div>
+                <div class="bridge-stage scene-shell">
+                    <div class="canyon-sky"></div>
+                    <div class="cliff-left"></div>
+                    <div class="cliff-right"></div>
+                    <div class="river-bed"></div>
+                    <div class="river-surface"></div>
+                    <div class="bridge-shadow"></div>
+                    <div class="bridge"></div>
+                    <div class="rope-left"></div>
+                    <div class="rope-right"></div>
+                    <div class="bank-label left">東岸：藍色陣營</div>
+                    <div class="bank-label right">西岸：紅色陣營</div>
+                    <div id="overlay" class="shadow-overlay"></div>
+                    <div id="monkey-blue" class="monkey blue monkey-left"><span>藍</span>🐒</div>
+                    <div id="monkey-red" class="monkey red monkey-right"><span>紅</span>🐒</div>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <script>
+        const assemblyZone = document.getElementById('assembly-zone');
+        const messageText = document.getElementById('message-text');
+        const runBtn = document.getElementById('run-btn');
+        const overlay = document.getElementById('overlay');
+        const stage = document.querySelector('.bridge-stage');
+        const monkeyBlue = document.getElementById('monkey-blue');
+        const monkeyRed = document.getElementById('monkey-red');
+        const monkeys = [monkeyBlue, monkeyRed];
+
+        /* 初始化拖曳排序區 */
+        Sortable.create(assemblyZone, {
+            animation: 150,
+            ghostClass: 'opacity-60',
+            chosenClass: 'chosen-ring',
+            dragClass: 'opacity-80',
+            direction: 'vertical'
+        });
+
+        document.querySelectorAll('#block-pool button[data-id]').forEach(button => {
+            button.addEventListener('click', () => addBlock(button.dataset.id));
+        });
+
+        function addBlock(type) {
+            const labels = {
+                wait: { title: 'wait(bridge_mutex)', color: 'text-sky-300', desc: '上橋前，先取得互斥鎖。' },
+                cross: { title: 'cross_bridge()', color: 'text-amber-300', desc: '穿過狹窄獨木橋。' },
+                signal: { title: 'signal(bridge_mutex)', color: 'text-lime-300', desc: '離開橋後釋放鎖。' }
+            };
+            const item = labels[type];
+            const wrapper = document.createElement('div');
+            wrapper.className = 'assembled-block flex items-start justify-between gap-4 rounded-3xl border border-slate-700 bg-slate-800 p-4 shadow-sm';
+            wrapper.dataset.id = type;
+            wrapper.innerHTML = `
+                <div>
+                    <div class="text-lg font-semibold ${item.color}">${item.title}</div>
+                    <div class="mt-2 text-slate-400 text-sm">${item.desc}</div>
+                </div>
+                <button class="remove-btn rounded-full bg-slate-700 px-4 py-2 text-xs font-semibold text-slate-100 transition hover:bg-slate-600">移除</button>
+            `;
+            wrapper.querySelector('.remove-btn').addEventListener('click', () => {
+                wrapper.remove();
+                updateEmptyHint();
+            });
+            assemblyZone.appendChild(wrapper);
+            updateEmptyHint();
+        }
+
+        function updateEmptyHint() {
+            const empty = assemblyZone.querySelectorAll('.assembled-block').length === 0;
+            if (empty) {
+                if (!assemblyZone.querySelector('.assembly-empty')) {
+                    const hint = document.createElement('p');
+                    hint.className = 'assembly-empty text-center';
+                    hint.textContent = '請按左側按鈕加入流程積木，然後按「執行模擬」。';
+                    assemblyZone.innerHTML = '';
+                    assemblyZone.appendChild(hint);
+                }
+            } else {
+                const hint = assemblyZone.querySelector('.assembly-empty');
+                hint?.remove();
+            }
+        }
+
+        function getSequence() {
+            return Array.from(assemblyZone.querySelectorAll('.assembled-block')).map(item => item.dataset.id);
+        }
+
+        function resetScene() {
+            stage.classList.remove('shake');
+            overlay.className = 'shadow-overlay';
+            overlay.style.opacity = '0';
+            monkeys.forEach(monkey => {
+                monkey.style.transition = 'transform 1s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.7s ease';
+                monkey.style.opacity = '1';
+                monkey.classList.remove('bounce');
+            });
+            monkeyBlue.style.transform = 'translate(0, 0)';
+            monkeyBlue.style.left = '8%';
+            monkeyBlue.style.top = '64%';
+            monkeyBlue.style.right = 'auto';
+            monkeyRed.style.transform = 'translate(0, 0)';
+            monkeyRed.style.right = '8%';
+            monkeyRed.style.top = '64%';
+            monkeyRed.style.left = 'auto';
+        }
+
+        function setMessage(text, tone) {
+            messageText.textContent = text;
+            messageText.className = `message-text mt-4 font-semibold ${tone}`;
+        }
+
+        function getCenterX() {
+            const rect = stage.getBoundingClientRect();
+            return rect.left + rect.width * 0.5;
+        }
+
+        function moveMonkeyTo(monkey, targetX, targetY, delay = 0) {
+            setTimeout(() => {
+                monkey.style.transform = `translate(${targetX}px, ${targetY}px)`;
+            }, delay);
+        }
+
+        function animateSuccess() {
+            resetScene();
+            setMessage('完美同步！先由一隻猴子安全通過，接著另一隻再進橋。', 'text-emerald-300');
+            const stageWidth = stage.getBoundingClientRect().width;
+            const crossDistance = stageWidth * 0.52;
+            moveMonkeyTo(monkeyBlue, crossDistance, -6, 300);
+            setTimeout(() => {
+                monkeyBlue.style.left = 'auto';
+                monkeyBlue.style.right = '8%';
+                monkeyBlue.style.transform = 'translate(0, 0)';
+                moveMonkeyTo(monkeyRed, -crossDistance, -6, 300);
+                setTimeout(() => {
+                    monkeyRed.style.left = '8%';
+                    monkeyRed.style.right = 'auto';
+                    monkeyRed.style.transform = 'translate(0, 0)';
+                }, 1200);
+            }, 1400);
+        }
+
+        function animateRace() {
+            resetScene();
+            setMessage('競態條件發生！猴子在橋中央擦撞，必須重新排隊。', 'text-rose-300');
+            stage.classList.add('shake');
+            overlay.classList.add('overlay-race');
+            overlay.style.opacity = '1';
+            const centerX = getCenterX();
+            const blueRect = monkeyBlue.getBoundingClientRect();
+            const redRect = monkeyRed.getBoundingClientRect();
+            const leftMoveX = centerX - (blueRect.left + blueRect.width * 0.5);
+            const rightMoveX = centerX - (redRect.left + redRect.width * 0.5);
+            moveMonkeyTo(monkeyBlue, leftMoveX, -18, 200);
+            moveMonkeyTo(monkeyRed, rightMoveX, -18, 200);
+            setTimeout(() => {
+                moveMonkeyTo(monkeyBlue, leftMoveX, 220, 1200);
+                moveMonkeyTo(monkeyRed, rightMoveX, 220, 1200);
+                monkeyBlue.style.opacity = '0';
+                monkeyRed.style.opacity = '0';
+            }, 1200);
+        }
+
+        function animateDeadlock() {
+            resetScene();
+            setMessage('死結發生！橋上資源未被釋放，猴子卡在橋頭。', 'text-orange-300');
+            overlay.classList.add('overlay-deadlock');
+            overlay.style.opacity = '1';
+            moveMonkeyTo(monkeyBlue, stage.getBoundingClientRect().width * 0.28, -10, 200);
+            moveMonkeyTo(monkeyRed, -stage.getBoundingClientRect().width * 0.28, -10, 200);
+            setTimeout(() => {
+                monkeyBlue.classList.add('bounce');
+                monkeyRed.classList.add('bounce');
+            }, 900);
+        }
+
+        runBtn.addEventListener('click', () => {
+            const seq = getSequence();
+            if (seq.length === 0) {
+                setMessage('請先加入流程積木，然後再執行模擬。', 'text-slate-300');
+                return;
+            }
+            const hasWait = seq.includes('wait');
+            const hasCross = seq.includes('cross');
+            const hasSignal = seq.includes('signal');
+            const firstWait = seq.indexOf('wait');
+            const firstCross = seq.indexOf('cross');
+
+            if (seq.join(',') === 'wait,cross,signal') {
+                animateSuccess();
+                return;
+            }
+            if (!hasWait || (hasCross && firstCross < firstWait)) {
+                animateRace();
+                return;
+            }
+            if (hasWait && !hasSignal) {
+                animateDeadlock();
+                return;
+            }
+            setMessage('順序尚未正確，請確認是否遺漏鎖定或釋放流程。', 'text-slate-300');
+            resetScene();
+        });
+
+        updateEmptyHint();
+        resetScene();
+    </script>
+</body>
+</html>

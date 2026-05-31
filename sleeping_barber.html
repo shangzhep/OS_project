@@ -1,0 +1,224 @@
+﻿<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>理髮師問題 — 災難模擬器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root{color-scheme:dark}
+        body{background:linear-gradient(180deg,#021026 0%,#071024 100%);min-height:100vh}
+        .switch{display:inline-flex;align-items:center;gap:.6rem}
+        .toggle{appearance:none;width:56px;height:30px;border-radius:9999px;background:#334155;position:relative;cursor:pointer;outline:none;border:1px solid rgba(148,163,184,.12)}
+        .toggle:checked{background:#10b981}
+        .toggle::after{content:'';position:absolute;left:4px;top:4px;width:22px;height:22px;background:white;border-radius:9999px;transition:transform .18s}
+        .toggle:checked::after{transform:translateX(26px)}
+        .code-block{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,'Courier New',monospace;font-size:.95rem;background:rgba(8,11,20,.6);padding:1rem;border-radius:1rem;border:1px solid rgba(148,163,184,.06)}
+        .code-line{display:flex;gap:.6rem;align-items:center}
+        .disabled{text-decoration:line-through;color:#6b7280}
+        /* 容器需相對定位且隱藏溢位 */
+        .shop-scene{position:relative;overflow:hidden;border-radius:1.25rem;padding:1.25rem;min-height:480px;background:linear-gradient(180deg,#071229 0%,#0b1420 100%);border:1px solid rgba(148,163,184,.06)}
+        .waiting-chair{position:absolute;width:76px;height:76px;border-radius:1rem;border:1px dashed rgba(148,163,184,.06);display:grid;place-items:center;color:#9ca3af;background:transparent}
+        .waiting-chair.occupied{background:linear-gradient(180deg,#fbbf24,#f59e0b);color:#081018;border:1px solid rgba(245,158,11,.28)}
+        .barber-seat{width:120px;height:120px;border-radius:1rem;display:grid;place-items:center;font-size:3rem}
+        /* 顧客必須 absolute 並以百分比 spawn */
+        .customer{position:absolute;width:64px;height:64px;border-radius:12px;background:linear-gradient(180deg,#6366f1,#818cf8);display:grid;place-items:center;font-size:2rem;opacity:0;left:50%;top:76%;transform:translate(-50%,8%);transition:transform .5s ease,opacity .5s ease}
+        .customer.visible{opacity:1}
+        .customer.overlap{filter:drop-shadow(0 0 16px rgba(239,68,68,.9))}
+        .customer.leave{transform:translate(240px,-20px) rotate(8deg);opacity:.28}
+        .flash-race{animation:flashRed .9s ease}
+        .flash-deadlock{animation:flashOrange 1s ease}
+        @keyframes flashRed{0%,100%{background:linear-gradient(180deg,#071229 0%,#0b1420 100%)}50%{background:linear-gradient(180deg,rgba(220,38,38,.08),#0b1420)}}
+        @keyframes flashOrange{0%,100%{background:linear-gradient(180deg,#071229 0%,#0b1420 100%)}50%{background:linear-gradient(180deg,rgba(249,115,22,.08),#0b1420)}}
+        .message-box{min-height:96px;border-radius:1rem;padding:1rem;background:rgba(15,23,42,0.88);border:1px solid rgba(148,163,184,.06)}
+    </style>
+</head>
+<body class="text-slate-100">
+    <div class="mx-auto max-w-7xl p-6">
+        <header class="mb-6 rounded-xl p-6 bg-slate-900/60 border border-slate-800">
+            <h1 class="text-3xl font-semibold text-cyan-300">理髮師問題 — 災難模擬器</h1>
+            <p class="text-slate-400 mt-2">關閉某些同步保護，模擬系統失效後的畫面，理解 Semaphore 的必要性。</p>
+        </header>
+
+        <div class="grid gap-6 lg:grid-cols-[1.1fr_1.4fr]">
+            <section class="p-6 bg-slate-900/60 border border-slate-800 rounded-xl">
+                <h2 class="text-xl font-semibold text-slate-100 mb-4">控制面板</h2>
+                <div class="space-y-4 mb-6">
+                    <div class="switch"><label class="flex-1"><div class="text-slate-200">等待區互斥鎖 (Mutex)</div><div class="text-slate-400 text-sm">保護椅子數量的計算</div></label><input id="toggle-mutex" class="toggle" type="checkbox" checked /></div>
+                    <div class="switch"><label class="flex-1"><div class="text-slate-200">顧客喚醒鈴 (Customer Semaphore)</div><div class="text-slate-400 text-sm">讓顧客能叫醒睡著的理髮師</div></label><input id="toggle-customer" class="toggle" type="checkbox" checked /></div>
+                    <div class="switch"><label class="flex-1"><div class="text-slate-200">理髮師廣播 (Barber Semaphore)</div><div class="text-slate-400 text-sm">理髮師通知下一位顧客來剪髮</div></label><input id="toggle-barber" class="toggle" type="checkbox" checked /></div>
+                </div>
+
+                <h3 class="text-lg font-medium text-slate-100 mb-3">對應偽代碼（關閉時會顯示刪除線）</h3>
+                <div class="code-block">
+                    <div class="mb-3 text-cyan-300">/* 理髮師執行緒 (Barber Thread) */</div>
+                    <div class="code-line"><span>while(true) {</span></div>
+                    <div class="code-line ml-6"><span id="code-barber-customer">wait</span><span>(customer_sem);</span><span class="text-slate-500">// 檢查是否有顧客，沒有就睡覺</span></div>
+                    <div class="code-line ml-6"><span id="code-barber-mutex1">wait</span><span>(mutex);</span><span class="text-slate-500">// 鎖定等待區座位計數器</span></div>
+                    <div class="code-line ml-6"><span>waiting_customers--;</span></div>
+                    <div class="code-line ml-6"><span id="code-barber-barber">signal</span><span>(barber_sem);</span><span class="text-slate-500">// 通知顧客可以準備剪髮了</span></div>
+                    <div class="code-line ml-6"><span id="code-barber-mutex2">signal</span><span>(mutex);</span><span class="text-slate-500">// 釋放座位計數器</span></div>
+                    <div class="code-line ml-6"><span>cut_hair();</span></div>
+                    <div class="code-line"><span>}</span></div>
+
+                    <div class="mt-4 mb-3 text-cyan-300">/* 顧客執行緒 (Customer Thread) */</div>
+                    <div class="code-line ml-6"><span id="code-customer-mutex1">wait</span><span>(mutex);</span><span class="text-slate-500">// 鎖定等待區座位計數器</span></div>
+                    <div class="code-line ml-6"><span>if (waiting_customers &lt; 3) {</span></div>
+                    <div class="code-line ml-12"><span>waiting_customers++;</span></div>
+                    <div class="code-line ml-12"><span id="code-customer-customer">signal</span><span>(customer_sem);</span><span class="text-slate-500">// 喚醒理髮師（如果有在睡）</span></div>
+                    <div class="code-line ml-12"><span id="code-customer-mutex2">signal</span><span>(mutex);</span><span class="text-slate-500">// 釋放座位計數器</span></div>
+                    <div class="code-line ml-12"><span id="code-customer-barber">wait</span><span>(barber_sem);</span><span class="text-slate-500">// 等待理髮師叫號</span></div>
+                    <div class="code-line ml-12"><span>get_haircut();</span></div>
+                    <div class="code-line ml-6"><span>} else {</span></div>
+                    <div class="code-line ml-12"><span id="code-customer-mutex3">signal</span><span>(mutex);</span></div>
+                    <div class="code-line ml-12"><span>leave_shop();</span></div>
+                    <div class="code-line ml-6"><span>}</span></div>
+                </div>
+
+                <div class="mt-6"><button id="simulate-peak" class="w-full rounded-xl bg-amber-500 text-slate-900 py-3 font-semibold">🚪 模擬尖峰客流 (產生 2 名顧客)</button></div>
+            </section>
+
+            <section class="p-6 bg-slate-900/60 border border-slate-800 rounded-xl">
+                <div class="flex items-center justify-between"><div><h2 class="text-xl font-semibold text-slate-100">理髮店動畫區</h2><p class="text-slate-400">理髮師狀態與等待椅會依開關失效情況顯示不同災難。</p></div></div>
+
+                <div class="shop-scene mt-6" id="shop-scene">
+                    <div class="absolute left-4 top-4 bg-slate-800 px-3 py-2 rounded-md text-slate-300">理髮店門口</div>
+                    <div class="barber-seat absolute left:50%;top:28%;transform:translateX(-50%);" id="barber-chair" style="left:50%;top:28%;">💈</div>
+                    <div class="absolute left:50%;top:12%;transform:translateX(-50%); text-slate-300" id="barber-status" style="left:50%;top:12%;">理髮師：睡覺 💤</div>
+
+                    <!-- 等待椅用百分比並帶 data 屬性（百分比數值）供 JS 計算百分比差值 -->
+                    <div class="waiting-chair" id="chair-1" style="left:78%;top:24%;" data-left="78" data-top="24">椅 1</div>
+                    <div class="waiting-chair" id="chair-2" style="left:78%;top:40%;" data-left="78" data-top="40">椅 2</div>
+                    <div class="waiting-chair" id="chair-3" style="left:78%;top:56%;" data-left="78" data-top="56">椅 3</div>
+
+                    <!-- 兩位顧客依序從入口進入，每位顧客會對應到一張等待椅子 -->
+                    <div class="customer" id="cust-1" style="left:50%;top:76%;">🧑</div>
+                    <div class="customer" id="cust-2" style="left:50%;top:76%;">🧑</div>
+                </div>
+
+                <div class="mt-6 message-box" id="banner-box"><p class="text-sm uppercase tracking-[0.12em] text-slate-400">系統回饋</p><p id="result-message" class="mt-3 text-slate-200">請使用左側開關，然後按「模擬尖峰客流」。</p></div>
+            </section>
+        </div>
+    </div>
+
+    <script>
+        const toggleMutex = document.getElementById('toggle-mutex');
+        const toggleCustomer = document.getElementById('toggle-customer');
+        const toggleBarber = document.getElementById('toggle-barber');
+        const resultMessage = document.getElementById('result-message');
+        const bannerBox = document.getElementById('banner-box');
+        const barberStatus = document.getElementById('barber-status');
+        const barberChair = document.getElementById('barber-chair');
+        const chairs = [document.getElementById('chair-1'), document.getElementById('chair-2'), document.getElementById('chair-3')];
+        const customers = [document.getElementById('cust-1'), document.getElementById('cust-2')];
+
+        const codeEls = {
+            barberCustomer: document.getElementById('code-barber-customer'),
+            barberMutex1: document.getElementById('code-barber-mutex1'),
+            barberBarber: document.getElementById('code-barber-barber'),
+            barberMutex2: document.getElementById('code-barber-mutex2'),
+            custMutex1: document.getElementById('code-customer-mutex1'),
+            custCustomer: document.getElementById('code-customer-customer'),
+            custMutex2: document.getElementById('code-customer-mutex2'),
+            custBarber: document.getElementById('code-customer-barber'),
+            custMutex3: document.getElementById('code-customer-mutex3')
+        };
+
+        function updateCodeView(){
+            updateEl(codeEls.barberCustomer, toggleCustomer.checked);
+            updateEl(codeEls.barberMutex1, toggleMutex.checked);
+            updateEl(codeEls.barberBarber, toggleBarber.checked);
+            updateEl(codeEls.barberMutex2, toggleMutex.checked);
+            updateEl(codeEls.custMutex1, toggleMutex.checked);
+            updateEl(codeEls.custCustomer, toggleCustomer.checked);
+            updateEl(codeEls.custMutex2, toggleMutex.checked);
+            updateEl(codeEls.custBarber, toggleBarber.checked);
+            updateEl(codeEls.custMutex3, toggleMutex.checked);
+        }
+        function updateEl(el,on){ if(!el) return; if(!on) el.classList.add('disabled'); else el.classList.remove('disabled'); }
+        toggleMutex.addEventListener('change', updateCodeView);
+        toggleCustomer.addEventListener('change', updateCodeView);
+        toggleBarber.addEventListener('change', updateCodeView);
+        updateCodeView();
+
+        function resetScene(){ chairs.forEach(c=>c.classList.remove('occupied')); customers.forEach(c=>{c.classList.remove('visible','overlap','leave');c.style.transform='translate(-50%,8%)';c.style.opacity='0'}); barberStatus.textContent='理髮師：睡覺 💤'; barberChair.textContent='💈'; bannerBox.classList.remove('flash-race','flash-deadlock','banner-success','banner-warning','banner-error'); resultMessage.textContent=''; }
+
+        document.getElementById('simulate-peak').addEventListener('click', async ()=>{
+            resetScene();
+            const mutexOn = toggleMutex.checked;
+            const customerSemOn = toggleCustomer.checked;
+            const barberSemOn = toggleBarber.checked;
+            let waitingCount = 0; let fakeCount = 0;
+            for (let i = 0; i < 2; i++) {
+                await new Promise(r => setTimeout(r, 500));
+                const cust = customers[i];
+                cust.classList.add('visible');
+                if (mutexOn) {
+                    if (waitingCount < 3) {
+                        waitingCount++;
+                        occupyChairVisual(waitingCount - 1, cust);
+                        if (waitingCount === 1) {
+                            if (customerSemOn) {
+                                barberStatus.textContent = '理髮師：被喚醒，開始剪髮 ✂️';
+                                barberChair.textContent = '✂️';
+                                if (barberSemOn) {
+                                    setTimeout(() => { leaveBarberAndShift(); }, 1200);
+                                } else {
+                                    barberStatus.textContent = '理髮師：剪完但無法廣播，資源被佔用';
+                                    bannerBox.classList.add('flash-deadlock');
+                                    resultMessage.textContent = '死結 (Deadlock)！理髮師無法通知顧客剪髮完畢，資源永遠被佔用！';
+                                    bannerBox.classList.add('banner-warning');
+                                }
+                            }
+                        }
+                    } else {
+                        leaveVisual(cust);
+                    }
+                } else {
+                    fakeCount++;
+                    if (fakeCount <= 2) {
+                        occupyChairVisual(fakeCount - 1, cust, true);
+                    } else {
+                        leaveVisual(cust);
+                    }
+                    if (fakeCount >= 2) {
+                        bannerBox.classList.add('flash-race');
+                        resultMessage.textContent = '競態條件 (Race Condition)！多個執行緒同時修改座位變數，導致資料毀損！';
+                        bannerBox.classList.add('banner-error');
+                    }
+                }
+            }
+            setTimeout(()=>{ if(toggleMutex.checked && toggleCustomer.checked && toggleBarber.checked){ resultMessage.textContent='系統穩定！三個號誌完美協同，沒有死結也沒有競態條件。'; bannerBox.classList.add('banner-success'); } else if(!toggleCustomer.checked){ barberStatus.textContent='理髮師：仍在睡覺 💤'; barberChair.textContent='💤'; resultMessage.textContent='遺失喚醒 (Lost Wakeup)！顧客無法通知理髮師，導致理髮師永遠沉睡，顧客無限期等待。'; bannerBox.classList.add('banner-warning'); } },1200);
+        });
+
+        function occupyChairVisual(index, cust, overlap=false){
+            const chair = chairs[index];
+            if(!chair) return;
+            // spawn point in percent (must match customer's initial left/top)
+            const spawnLeft = 50;
+            const spawnTop = 76;
+            const chairLeft = parseFloat(chair.dataset.left || 0);
+            const chairTop = parseFloat(chair.dataset.top || 0);
+            const dx = (chairLeft - spawnLeft).toFixed(2);
+            const dy = (chairTop - spawnTop).toFixed(2);
+            // 使用 transform 做百分比位移（不改變 top/left）
+            cust.style.transform = `translate(calc(-50% + ${dx}%), ${dy}%)`;
+            cust.classList.add('visible');
+            cust.style.opacity = '1';
+            if(overlap) cust.classList.add('overlap'); else cust.classList.remove('overlap');
+            chair.classList.add('occupied');
+        }
+
+        function occupyChair(index){
+            const cust = customers[index];
+            const chair = chairs[index];
+            if(!cust || !chair) return;
+            occupyChairVisual(index,cust,false);
+        }
+
+        function leaveVisual(cust){ cust.classList.add('leave'); cust.style.opacity='0.28'; }
+        function leaveBarberAndShift(){ barberChair.textContent='💈'; barberStatus.textContent='理髮師：空閒，等待下一位顧客'; const occ=chairs.find(c=>c.classList.contains('occupied')); if(occ) occ.classList.remove('occupied'); }
+        resetScene();
+    </script>
+</body>
+</html>

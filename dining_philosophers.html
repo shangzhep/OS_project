@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>哲學家就餐問題終極死結模擬器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root { color-scheme: dark; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: radial-gradient(circle at top, #020617 0%, #0f172a 38%, #020617 100%);
+            color: #e2e8f0;
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }
+        .page {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem 3rem;
+        }
+        .header { display: grid; gap: 1rem; margin-bottom: 2rem; }
+        .header-title {
+            font-size: clamp(2.2rem, 3vw, 3.2rem);
+            font-weight: 800;
+            color: #38bdf8;
+        }
+        .header-desc {
+            max-width: 68rem;
+            line-height: 1.8;
+            color: #cbd5e1;
+        }
+        .layout {
+            display: grid;
+            gap: 2rem;
+            grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr);
+        }
+        .board {
+            position: relative;
+            min-height: 760px;
+            border-radius: 2rem;
+            padding: 2.5rem;
+            background: radial-gradient(circle at top left, rgba(56,189,248,0.12), transparent 25%),
+                        radial-gradient(circle at bottom right, rgba(16,185,129,0.1), transparent 20%),
+                        linear-gradient(180deg, #0b1120 0%, #020617 100%);
+            border: 1px solid rgba(148,163,184,0.2);
+            overflow: hidden;
+        }
+        .table {
+            position: relative;
+            width: 620px;
+            height: 620px;
+            margin: 0 auto;
+            border-radius: 9999px;
+            background: radial-gradient(circle at center, #fcd34d 0%, #f59e0b 28%, #c2410c 100%);
+            box-shadow: inset 0 0 0 10px rgba(255,255,255,0.08), 0 30px 70px rgba(0,0,0,0.35);
+        }
+        .waiting-lounge {
+            position: absolute;
+            right: 2rem;
+            bottom: 2rem;
+            width: 236px;
+            height: 216px;
+            border-radius: 1.8rem;
+            border: 2px dashed rgba(148,163,184,0.22);
+            display: grid;
+            place-items: center;
+            padding: 1.3rem;
+            background: rgba(15,23,42,0.75);
+            color: #e2e8f0;
+            text-align: center;
+            box-shadow: 0 18px 45px rgba(0,0,0,0.24);
+        }
+        .waiting-lounge h3 {
+            margin: 0;
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #38bdf8;
+        }
+        .waiting-lounge p {
+            margin: 0.75rem 0 0;
+            color: #cbd5e1;
+            line-height: 1.6;
+            font-size: 0.92rem;
+        }
+        .plate,
+        .stick {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+        }
+        .plate {
+            width: 110px;
+            height: 110px;
+            border-radius: 9999px;
+            border: 3px solid rgba(255,255,255,0.18);
+            display: grid;
+            place-items: center;
+            color: #0f172a;
+            background: #94a3b8;
+            transition: transform 0.3s ease, background 0.3s ease, opacity 0.3s ease;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(var(--angle)) translateY(-250px) rotate(calc(-1 * var(--angle)));
+            z-index: 2;
+        }
+        .plate span { display: block; font-size: 1rem; font-weight: 800; }
+        .plate small { display: block; margin-top: 0.35rem; font-size: 0.86rem; color: #0f172a; }
+        .plate.thinking { background: #94a3b8; }
+        .plate.hungry { background: #fde047; }
+        .plate.eating { background: #22c55e; }
+        .plate.waiting {
+            background: rgba(148,163,184,0.45);
+            opacity: 0.56;
+            width: 94px;
+            height: 94px;
+            transform: none;
+        }
+        .plate.waiting small { color: #1f2937; }
+        .plate.waiting[data-id="1"] { top: 74%; left: 79%; transform: translate(-50%, -50%) scale(0.82); }
+        .plate.waiting[data-id="2"] { top: 79%; left: 83%; transform: translate(-50%, -50%) scale(0.82); }
+        .plate.waiting[data-id="3"] { top: 84%; left: 79%; transform: translate(-50%, -50%) scale(0.82); }
+        .plate.waiting[data-id="4"] { top: 79%; left: 74%; transform: translate(-50%, -50%) scale(0.82); }
+        .plate.waiting[data-id="5"] { top: 75%; left: 72%; transform: translate(-50%, -50%) scale(0.82); }
+        .stick {
+            width: 12px;
+            height: 140px;
+            border-radius: 9999px;
+            background: linear-gradient(180deg, #f3e0be, #f8fafc);
+            top: 50%;
+            left: 50%;
+            transform-origin: center center;
+            transform: translate(-50%, -50%) rotate(var(--angle)) translateY(-210px);
+            box-shadow: 0 12px 30px rgba(15,23,42,0.22);
+            transition: background 0.3s ease, transform 0.3s ease;
+            z-index: 1;
+        }
+        .stick::before {
+            content: attr(data-label);
+            position: absolute;
+            left: 50%;
+            top: 100%;
+            transform: translateX(-50%);
+            margin-top: 0.6rem;
+            font-size: 0.78rem;
+            color: #f8fafc;
+            letter-spacing: 0.1em;
+        }
+        .stick.taken { background: #ef4444; }
+        .panel { display: grid; gap: 1.5rem; align-content: start; }
+        .panel-card {
+            border-radius: 2rem;
+            padding: 1.8rem;
+            background: rgba(15,23,42,0.92);
+            border: 1px solid rgba(148,163,184,0.18);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.22);
+        }
+        .panel-title { font-size: 1.4rem; font-weight: 700; margin-bottom: 1rem; color: #e2e8f0; }
+        .strategy-row {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            align-items: center;
+            gap: 0.9rem;
+            padding: 0.95rem 1rem;
+            border-radius: 1.5rem;
+            border: 1px solid rgba(148,163,184,0.15);
+            background: rgba(30,41,59,0.92);
+        }
+        .strategy-row label { font-size: 0.95rem; color: #cbd5e1; font-weight: 600; }
+        .strategy-row select {
+            width: 240px;
+            border-radius: 9999px;
+            border: 1px solid rgba(148,163,184,0.2);
+            background: #111827;
+            color: #e2e8f0;
+            padding: 0.82rem 1rem;
+            font-size: 0.95rem;
+        }
+        .button-group { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 0.5rem; }
+        .button-main {
+            min-width: 140px;
+            padding: 0.95rem 1.4rem;
+            border-radius: 9999px;
+            border: none;
+            cursor: pointer;
+            font-weight: 700;
+            transition: transform 0.2s ease, background 0.2s ease;
+        }
+        .button-main:hover { transform: translateY(-1px); }
+        .button-start { background: #22c55e; color: #020617; }
+        .button-reset { background: #1e293b; color: #f8fafc; border: 1px solid rgba(148,163,184,0.24); }
+        .status-box { padding: 1.5rem; border-radius: 2rem; background: rgba(15,23,42,0.92); border: 1px solid rgba(148,163,184,0.18); }
+        .status-box p { margin: 0; line-height: 1.8; }
+        .status-label { display: inline-block; margin-bottom: 0.8rem; color: #94a3b8; letter-spacing: 0.14em; font-size: 0.85rem; }
+        .status-main { margin-bottom: 0.75rem; color: #e2e8f0; font-size: 1.05rem; }
+        .status-main.success { color: #22c55e !important; }
+        .status-main.warn { color: #fbbf24 !important; }
+        .status-main.danger { color: #f87171 !important; }
+        .status-note { color: #cbd5e1; }
+        .indicator-list { display: grid; gap: 0.75rem; margin-top: 1rem; }
+        .indicator-item { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0.75rem; font-size: 0.95rem; }
+        .legend-dot { width: 0.9rem; height: 0.9rem; border-radius: 9999px; display: inline-block; }
+        .dot-thinking { background: #94a3b8; }
+        .dot-hungry { background: #fde047; }
+        .dot-eating { background: #22c55e; }
+        .dot-idle { background: #f8fafc; border: 1px solid rgba(15,23,42,0.14); }
+        .dot-taken { background: #ef4444; }
+        .modal-overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(15,23,42,0.85); z-index: 50; }
+        .modal-overlay.active { display: flex; }
+        .modal-panel {
+            width: min(520px, calc(100vw - 2rem));
+            border-radius: 2rem;
+            padding: 2rem;
+            background: #020617;
+            border: 1px solid rgba(148,163,184,0.18);
+            box-shadow: 0 30px 90px rgba(0,0,0,0.55);
+            text-align: center;
+        }
+        .modal-panel.success { border-color: rgba(52,211,153,0.6); background: rgba(5,150,105,0.92); }
+        .modal-panel.success h3 { color: #a7f3d0; }
+        .modal-panel.danger { border-color: rgba(239,68,68,0.6); background: rgba(127,29,29,0.92); }
+        .modal-panel.danger h3 { color: #fecaca; }
+        .modal-panel h3 { margin: 0; font-size: 1.8rem; line-height: 1.2; }
+        .modal-panel p { margin: 1rem 0 1.5rem; color: #cbd5e1; line-height: 1.8; }
+        .modal-button { border-radius: 9999px; border: none; padding: 0.95rem 1.7rem; font-size: 1rem; font-weight: 700; cursor: pointer; background: #22c55e; color: #020617; }
+        .modal-panel.success h3 { color: #22c55e; }
+        .modal-panel.danger h3 { color: #ef4444; }
+        .flash-screen {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            opacity: 0;
+            background: rgba(239,68,68,0.24);
+            transition: opacity 0.25s ease;
+        }
+        .flash-screen.active { opacity: 1; }
+        @media (max-width: 1080px) {
+            .layout { grid-template-columns: 1fr; }
+            .board { min-height: 820px; }
+            .waiting-lounge { right: 1rem; bottom: 1rem; width: 100%; max-width: 100%; }
+            .strategy-row select { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <div class="page">
+        <header class="header">
+            <h1 class="header-title">哲學家就餐問題終極死結模擬器</h1>
+            <p class="header-desc">本模擬器支援兩種經典解法：非對稱拿取策略與限制上桌人數。所有 UI 文字皆為繁體中文，並以精確圓桌幾何呈現哲學家、筷子與休息區。</p>
+        </header>
+        <div class="layout">
+            <section class="board">
+                <div class="table" id="table">
+                    <div class="flash-screen" id="flash-screen"></div>
+                    <div class="stick" id="stick-1" data-label="C1" style="--angle:36deg"></div>
+                    <div class="stick" id="stick-2" data-label="C2" style="--angle:108deg"></div>
+                    <div class="stick" id="stick-3" data-label="C3" style="--angle:180deg"></div>
+                    <div class="stick" id="stick-4" data-label="C4" style="--angle:252deg"></div>
+                    <div class="stick" id="stick-5" data-label="C5" style="--angle:324deg"></div>
+                    <div class="plate thinking" id="plate-1" data-id="1" style="--angle:0deg"><span>P1</span><small id="status-1">思考中</small></div>
+                    <div class="plate thinking" id="plate-2" data-id="2" style="--angle:72deg"><span>P2</span><small id="status-2">思考中</small></div>
+                    <div class="plate thinking" id="plate-3" data-id="3" style="--angle:144deg"><span>P3</span><small id="status-3">思考中</small></div>
+                    <div class="plate thinking" id="plate-4" data-id="4" style="--angle:216deg"><span>P4</span><small id="status-4">思考中</small></div>
+                    <div class="plate thinking" id="plate-5" data-id="5" style="--angle:288deg"><span>P5</span><small id="status-5">思考中</small></div>
+                </div>
+                <div class="waiting-lounge">
+                    <h3>休息區 Waiting Lounge</h3>
+                    <p>選擇 C 的哲學家將暫不上桌，不參與搶筷子。</p>
+                </div>
+            </section>
+            <aside class="panel">
+                <div class="panel-card">
+                    <div class="panel-title">策略配置面板</div>
+                    <p class="status-note">為每位哲學家選擇：「A / B / C」。C 表示暫不上桌，進入休息區。</p>
+                    <div id="strategy-form"></div>
+                    <div class="button-group">
+                        <button id="start-button" class="button-main button-start">開始模擬</button>
+                        <button id="reset-button" class="button-main button-reset">重設配置</button>
+                    </div>
+                </div>
+                <div class="panel-card status-box">
+                    <span class="status-label">系統狀態</span>
+                    <p class="status-main" id="state-summary">等待開始模擬。</p>
+                    <p class="status-note" id="detail-summary">請先配置 P1~P5 的策略。C 表示暫不上桌。</p>
+                    <div class="indicator-list">
+                        <div class="indicator-item"><span class="legend-dot dot-thinking"></span> 思考中</div>
+                        <div class="indicator-item"><span class="legend-dot dot-hungry"></span> 飢餓等待中</div>
+                        <div class="indicator-item"><span class="legend-dot dot-eating"></span> 吃飯中</div>
+                        <div class="indicator-item"><span class="legend-dot dot-idle"></span> 筷子閒置</div>
+                        <div class="indicator-item"><span class="legend-dot dot-taken"></span> 筷子被拿走</div>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </div>
+    <div class="modal-overlay" id="modal-overlay">
+        <div class="modal-panel" id="modal-panel">
+            <h3 id="modal-title">提醒</h3>
+            <p id="modal-message">模擬結果將顯示於此。</p>
+            <button id="modal-close" class="modal-button">重新開始</button>
+        </div>
+    </div>
+    <script>
+        const strategyForm = document.getElementById('strategy-form');
+        const startButton = document.getElementById('start-button');
+        const resetButton = document.getElementById('reset-button');
+        const stateSummary = document.getElementById('state-summary');
+        const detailSummary = document.getElementById('detail-summary');
+        const modalOverlay = document.getElementById('modal-overlay');
+        const modalPanel = document.getElementById('modal-panel');
+        const modalTitle = document.getElementById('modal-title');
+        const modalMessage = document.getElementById('modal-message');
+        const modalClose = document.getElementById('modal-close');
+        const flashScreen = document.getElementById('flash-screen');
+
+        const plates = Array.from({ length: 5 }, (_, index) => document.getElementById(`plate-${index + 1}`));
+        const statuses = Array.from({ length: 5 }, (_, index) => document.getElementById(`status-${index + 1}`));
+        const sticks = Array.from({ length: 5 }, (_, index) => document.getElementById(`stick-${index + 1}`));
+
+        const optionText = {
+            A: '上桌：先拿左邊、再拿右邊',
+            B: '上桌：先拿右邊、再拿左邊',
+            C: '暫不上桌，在休息區思考'
+        };
+
+        const philosophers = Array.from({ length: 5 }, (_, index) => ({
+            id: index + 1,
+            plate: plates[index],
+            statusEl: statuses[index],
+            strategy: 'A',
+            state: 'thinking',
+            hasFirst: false,
+            hasSecond: false,
+            inProgress: false
+        }));
+
+        const stickState = Array.from({ length: 5 }, () => ({ heldBy: null }));
+        let simulationActive = false;
+        let deadlock = false;
+        let noProgress = false;
+        let successMode = null;
+
+        function buildStrategyForm() {
+            philosophers.forEach(philo => {
+                const row = document.createElement('div');
+                row.className = 'strategy-row';
+                row.innerHTML = `
+                    <label for="strategy-${philo.id}">P${philo.id} 策略</label>
+                    <select id="strategy-${philo.id}">
+                        <option value="A">${optionText.A}</option>
+                        <option value="B">${optionText.B}</option>
+                        <option value="C">${optionText.C}</option>
+                    </select>`;
+                strategyForm.appendChild(row);
+                const select = row.querySelector('select');
+                select.value = 'A';
+                select.addEventListener('change', () => {
+                    philo.strategy = select.value;
+                    if (!simulationActive) {
+                        updatePhiloConfig(philo);
+                    }
+                });
+            });
+        }
+
+        function updatePhiloConfig(philo) {
+            if (philo.strategy === 'C') {
+                philo.plate.classList.add('waiting');
+                setPlateState(philo, 'waiting');
+            } else {
+                philo.plate.classList.remove('waiting');
+                setPlateState(philo, 'thinking');
+            }
+        }
+
+        function setPlateState(philo, state) {
+            philo.state = state;
+            philo.plate.classList.remove('thinking', 'hungry', 'eating', 'waiting');
+            philo.plate.classList.add(state);
+            if (state === 'thinking') {
+                philo.plate.classList.remove('waiting');
+                philo.statusEl.textContent = '思考中';
+            } else if (state === 'hungry') {
+                philo.statusEl.textContent = '飢餓等待中';
+            } else if (state === 'eating') {
+                philo.statusEl.textContent = '吃飯中';
+            } else if (state === 'waiting') {
+                philo.plate.classList.add('waiting');
+                philo.statusEl.textContent = '休息區';
+            }
+        }
+
+        function resetSimulation() {
+            simulationActive = false;
+            deadlock = false;
+            noProgress = false;
+            successMode = null;
+            stickState.forEach(stick => { stick.heldBy = null; });
+            sticks.forEach(stick => stick.classList.remove('taken'));
+            philosophers.forEach(philo => {
+                const select = document.getElementById(`strategy-${philo.id}`);
+                philo.strategy = select ? select.value : 'A';
+                philo.hasFirst = false;
+                philo.hasSecond = false;
+                philo.inProgress = false;
+                if (philo.strategy === 'C') {
+                    setPlateState(philo, 'waiting');
+                } else {
+                    setPlateState(philo, 'thinking');
+                }
+            });
+            setSummary('等待開始模擬。', '請先配置 P1~P5 的策略。C 表示暫不上桌。');
+            modalOverlay.classList.remove('active');
+            flashScreen.classList.remove('active');
+            startButton.disabled = false;
+        }
+
+        function setSummary(main, detail, tone = '') {
+            stateSummary.textContent = main;
+            detailSummary.textContent = detail;
+            stateSummary.className = 'status-main';
+            if (tone === 'success') {
+                stateSummary.classList.add('success');
+            } else if (tone === 'warn') {
+                stateSummary.classList.add('warn');
+            } else if (tone === 'danger') {
+                stateSummary.classList.add('danger');
+            }
+        }
+
+        function showModal(type, title, message) {
+            modalPanel.classList.remove('success', 'danger');
+            modalPanel.classList.add(type);
+            modalTitle.textContent = title;
+            modalMessage.textContent = message;
+            modalOverlay.classList.add('active');
+        }
+
+        function getFirstSecondIndexes(philo) {
+            const leftIndex = philo.id - 1;
+            const rightIndex = (philo.id + 4) % 5;
+            if (philo.strategy === 'A') {
+                return { first: leftIndex, second: rightIndex };
+            }
+            return { first: rightIndex, second: leftIndex };
+        }
+
+        function tryAcquire(stickIndex, philo) {
+            if (stickState[stickIndex].heldBy === null) {
+                stickState[stickIndex].heldBy = philo.id;
+                sticks[stickIndex].classList.add('taken');
+                return true;
+            }
+            return false;
+        }
+
+        function releaseStick(stickIndex) {
+            stickState[stickIndex].heldBy = null;
+            sticks[stickIndex].classList.remove('taken');
+        }
+
+        function getActivePhilosophers() {
+            return philosophers.filter(p => p.strategy !== 'C');
+        }
+
+        function shouldDeadlock(activeList) {
+            if (activeList.length !== 5) return false;
+            const allA = activeList.every(p => p.strategy === 'A');
+            const allB = activeList.every(p => p.strategy === 'B');
+            return allA || allB;
+        }
+
+        function shouldNoProgress(activeList) {
+            return activeList.length === 0;
+        }
+
+        function getSuccessMode(activeList) {
+            if (activeList.length === 5) {
+                const allA = activeList.every(p => p.strategy === 'A');
+                const allB = activeList.every(p => p.strategy === 'B');
+                if (!allA && !allB) return 'asymmetric';
+            }
+            if (activeList.length <= 4 && activeList.length > 0) return 'limited';
+            return null;
+        }
+
+        function checkForDeadlock(activeList) {
+            if (!shouldDeadlock(activeList)) return false;
+            const allHoldingFirst = activeList.every(p => p.hasFirst && !p.hasSecond && p.state === 'hungry');
+            const anyEating = activeList.some(p => p.state === 'eating');
+            if (allHoldingFirst && !anyEating) {
+                deadlock = true;
+                return true;
+            }
+            return false;
+        }
+
+        async function philosopherRoutine(philo, activeList) {
+            philo.inProgress = true;
+            while (simulationActive && !deadlock) {
+                setPlateState(philo, 'thinking');
+                await wait(randomBetween(1800, 3200));
+                if (!simulationActive || deadlock) break;
+                setPlateState(philo, 'hungry');
+                philo.hasFirst = false;
+                philo.hasSecond = false;
+                const { first, second } = getFirstSecondIndexes(philo);
+                while (simulationActive && !deadlock && !philo.hasFirst) {
+                    if (tryAcquire(first, philo)) {
+                        philo.hasFirst = true;
+                    } else {
+                        await wait(180);
+                    }
+                }
+                if (!simulationActive || deadlock) break;
+                while (simulationActive && !deadlock && !philo.hasSecond) {
+                    if (tryAcquire(second, philo)) {
+                        philo.hasSecond = true;
+                    } else {
+                        if (checkForDeadlock(activeList)) break;
+                        await wait(180);
+                    }
+                }
+                if (!simulationActive || deadlock) break;
+                if (!philo.hasSecond) continue;
+                setPlateState(philo, 'eating');
+                await wait(2000);
+                if (!simulationActive || deadlock) break;
+                releaseStick(first);
+                releaseStick(second);
+                philo.hasFirst = false;
+                philo.hasSecond = false;
+                await wait(140);
+            }
+            philo.inProgress = false;
+        }
+
+        function randomBetween(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        function wait(duration) {
+            return new Promise(resolve => setTimeout(resolve, duration));
+        }
+
+        async function startSimulation() {
+            if (simulationActive) return;
+            resetSimulation();
+            const activeList = getActivePhilosophers();
+            if (shouldNoProgress(activeList)) {
+                setSummary('系統無進展！', '所有哲學家都選 C，雖然沒有死結，但大家都沒有上桌。', 'warn');
+                showModal('danger', '系統無進展 (No Progress)', '雖然沒有死結，但大家都會餓死，請改變策略。');
+                return;
+            }
+            simulationActive = true;
+            startButton.disabled = true;
+            successMode = getSuccessMode(activeList);
+            if (successMode === 'asymmetric') {
+                setSummary('進行非對稱解法模擬...', '系統將觀察是否能打破循環等待。');
+            } else {
+                setSummary('進行限制人數解法模擬...', '系統將觀察 C 策略是否釋放資源並避免死結。');
+            }
+            const tasks = activeList.map(philo => philosopherRoutine(philo, activeList));
+            await Promise.race([Promise.all(tasks), wait(10000)]);
+            simulationActive = false;
+            if (deadlock) {
+                flashScreen.classList.add('active');
+                setSummary('發生死結！', '全部上桌哲學家均選擇相同策略，系統觸發循環等待。', 'danger');
+                showModal('danger', '發生死結 (Deadlock)！', '滿足循環等待條件，系統已卡死，請重新設計策略。');
+            } else if (successMode === 'asymmetric' && !deadlock) {
+                setSummary('破關！非對稱策略成功。', '非對稱拿取策略已打破循環等待，所有哲學家都能持續進餐。', 'success');
+                showModal('success', '破關！非對稱解法', '非對稱拿取策略成功打破了「循環等待」條件，沒有人會餓死！');
+            } else if (successMode === 'limited' && !deadlock) {
+                setSummary('破關！限制上桌人數成功。', '限制上桌人數為 N-1，至少一人能拿到兩根筷子，成功避免死結。', 'success');
+                showModal('success', '破關！限制人數解法', '限制上桌人數為 N-1（Semaphore 管控），確保至少一人能拿到兩根筷子，成功避免死結！');
+            } else {
+                setSummary('模擬結束。', '未達成特定成功條件，請重新設計策略。', 'danger');
+                showModal('danger', '模擬結束', '未達成成功條件，請重新配置策略。');
+            }
+            startButton.disabled = false;
+        }
+
+        modalClose.addEventListener('click', () => {
+            modalOverlay.classList.remove('active');
+            flashScreen.classList.remove('active');
+        });
+
+        resetButton.addEventListener('click', resetSimulation);
+        startButton.addEventListener('click', startSimulation);
+
+        buildStrategyForm();
+        resetSimulation();
+    </script>
+</body>
+</html>
